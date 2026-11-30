@@ -123,6 +123,18 @@ create table public.platform_settings (
   updated_at timestamptz not null default now()
 );
 
+create view public.community_member_names with (security_barrier=true) as select id,display_name from public.profiles;
+grant select on public.community_member_names to anon,authenticated;
+
+insert into public.activities(id,title,category,description,duration_minutes,difficulty,safety_note,is_active) values
+('10000000-0000-4000-8000-000000000001','A gentle walk','movement','Enjoy fresh air and notice three lovely things around you.',15,'gentle','Choose a familiar, safe route and move at your own pace.',true),
+('10000000-0000-4000-8000-000000000002','Creative moment','creativity','Draw, write a few lines, or try a simple craft.',20,'gentle','Choose materials that are comfortable and safe to handle.',true),
+('10000000-0000-4000-8000-000000000003','Reach out','connection','Call someone you care about and share a little moment.',10,'gentle','Use a communication method you feel comfortable with.',true),
+('10000000-0000-4000-8000-000000000004','Care for a plant','nature','Water a plant or spend a few minutes observing nature.',10,'gentle','Avoid lifting heavy pots or using tools beyond your comfort.',true),
+('10000000-0000-4000-8000-000000000005','Learn one new thing','learning','Explore a topic, language, or skill that interests you.',15,'gentle','Take breaks whenever you need them.',true),
+('10000000-0000-4000-8000-000000000006','Offer a helping hand','volunteering','Find a small, safe way to help someone or your community.',20,'gentle','Choose an activity that fits your energy and abilities.',true)
+on conflict(id) do nothing;
+
 create index activity_logs_user_date_idx on public.activity_logs(user_id,scheduled_for desc);
 create index events_published_date_idx on public.community_events(status,starts_at);
 create index posts_created_idx on public.community_posts(created_at desc);
@@ -171,8 +183,10 @@ alter table public.reminders enable row level security;
 alter table public.notifications enable row level security;
 alter table public.platform_settings enable row level security;
 
-create policy "Profiles visible to signed-in members" on public.profiles for select to authenticated using (true);
-create policy "Members update own profile" on public.profiles for update to authenticated using (id=auth.uid()) with check (id=auth.uid() and role=(select role from public.profiles where id=auth.uid()));
+create policy "Members read own profile and staff read profiles" on public.profiles for select to authenticated using (id=auth.uid() or public.is_staff());
+create policy "Members update own profile" on public.profiles for update to authenticated using (id=auth.uid()) with check (id=auth.uid());
+create or replace function public.prevent_profile_role_change() returns trigger language plpgsql security definer set search_path=public as $ begin if new.role is distinct from old.role and not public.is_admin() then raise exception 'Only an administrator can change account roles'; end if; return new; end $;
+create trigger protect_profile_role before update on public.profiles for each row execute procedure public.prevent_profile_role_change();
 create policy "Admins manage profiles" on public.profiles for all to authenticated using (public.is_admin()) with check (public.is_admin());
 
 create policy "Active activities readable" on public.activities for select to anon,authenticated using (is_active or public.is_staff());

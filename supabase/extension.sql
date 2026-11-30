@@ -1,0 +1,43 @@
+-- Optional extension migration: groups and caregiver sharing.
+create table if not exists public.community_groups (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  description text not null default '',
+  topic text not null default 'general',
+  is_active boolean not null default true,
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.group_memberships (
+  group_id uuid not null references public.community_groups(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  joined_at timestamptz not null default now(),
+  primary key(group_id,user_id)
+);
+create table if not exists public.caregiver_connections (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references public.profiles(id) on delete cascade,
+  caregiver_email text not null,
+  caregiver_id uuid references public.profiles(id) on delete set null,
+  invite_code uuid not null default gen_random_uuid(),
+  status text not null default 'pending' check (status in ('pending','accepted','revoked')),
+  created_at timestamptz not null default now(),
+  unique(owner_id,caregiver_email)
+);
+alter table public.community_posts add column if not exists group_id uuid references public.community_groups(id) on delete cascade;
+alter table public.community_groups enable row level security;
+alter table public.group_memberships enable row level security;
+alter table public.caregiver_connections enable row level security;
+
+create policy "Active groups readable" on public.community_groups for select to authenticated using (is_active or public.is_staff());
+create policy "Staff manage groups" on public.community_groups for all to authenticated using (public.is_staff()) with check (public.is_staff());
+create policy "Members read group memberships" on public.group_memberships for select to authenticated using (user_id=auth.uid() or public.is_staff() or exists(select 1 from public.group_memberships gm where gm.group_id=group_memberships.group_id and gm.user_id=auth.uid()));
+create policy "Members join groups themselves" on public.group_memberships for insert to authenticated with check (user_id=auth.uid());
+create policy "Members leave groups" on public.group_memberships for delete to authenticated using (user_id=auth.uid() or public.is_staff());
+create policy "Owners and invitees read caregiver connections" on public.caregiver_connections for select to authenticated using (owner_id=auth.uid() or caregiver_id=auth.uid() or lower(caregiver_email)=lower(auth.jwt()->>'email') or public.is_admin());
+create policy "Members create caregiver invitations" on public.caregiver_connections for insert to authenticated with check (owner_id=auth.uid());
+create policy "Invitee accepts caregiver connection" on public.caregiver_connections for update to authenticated using (lower(caregiver_email)=lower(auth.jwt()->>'email')) with check (lower(caregiver_email)=lower(auth.jwt()->>'email') and caregiver_id=auth.uid() and status='accepted');
+create policy "Owner revokes caregiver connection" on public.caregiver_connections for update to authenticated using (owner_id=auth.uid()) with check (owner_id=auth.uid());
+create policy "Accepted caregivers read activity logs" on public.activity_logs for select to authenticated using (exists(select 1 from public.caregiver_connections cc where cc.owner_id=activity_logs.user_id and cc.caregiver_id=auth.uid() and cc.status='accepted'));
+grant select,insert,delete on public.community_groups,public.group_memberships to authenticated;
+grant select,insert,update,delete on public.caregiver_connections to authenticated;

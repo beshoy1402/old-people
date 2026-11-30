@@ -90,7 +90,7 @@
     } else {logs=[];registrations=[];groups=[];memberships=[];caregivers=[];notifications=[];reminders=[];comments=[];}
   }
   async function refreshSession(){
-    if(!db){ $('#ewBackendNotice').hidden=false; return; }
+    if(!db){profile=store.read('profile',null);$('#ewBackendNotice').hidden=false; return; }
     const {data}=await db.auth.getSession(); user=data.session?.user||null;
     if(user){const p=await db.from('profiles').select('*').eq('id',user.id).maybeSingle();profile=p.data||null;}
     updateAccountButton();
@@ -99,7 +99,7 @@
   }
   function updateAccountButton(){
     const btn=$('.profile-button'); if(!btn)return;
-    const name=user?localName():'My space';
+    const name=user?localName():(profile?.display_name||'My space');
     const label=$('.profile-name',btn); if(label)label.textContent=name;
     const avatar=$('.avatar',btn); if(avatar)avatar.textContent=user?(name[0]||'E').toUpperCase():'J';
   }
@@ -254,7 +254,7 @@
   }
   document.addEventListener('click',async e=>{
     const t=e.target.closest('button,a');if(!t)return;
-    if(t.matches('.profile-button')){e.preventDefault();if(db&&user)showDashboard();else authForm('signin');return;}
+    if(t.matches('.profile-button')){e.preventDefault();if(!db)showDashboard();else if(user)showDashboard();else authForm('signin');return;}
     if(t.dataset.ewClose!==undefined){closeModal();return;}
     if(t.dataset.ewAuth){if(t.dataset.ewAuth==='reset'){authForm('reset');$('#ewAuthForm').dataset.mode='reset';$('#ewAuthForm button[type=submit]').textContent='Send reset link';}else authForm(t.dataset.ewAuth);return;}
     if(t.dataset.ewView){showDashboard(t.dataset.ewView);return;}

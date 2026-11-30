@@ -108,6 +108,16 @@
     $$('#ewDashboard [data-ew-view]').forEach(b=>b.classList.toggle('active',b.dataset.ewView===view));
     renderView();
   }
+  function syncDailyProgress(){
+    const daily=logs.filter(x=>x.scheduled_for===today()&&x.status!=='skipped');
+    const count=Math.min(3,daily.length);
+    const fill=$('#progressFill'),counter=$('#progressCount'),title=$('#progressTitle'),detail=$('#progressText');
+    if(fill)fill.style.width=(count/3*100)+'%';
+    if(counter)counter.textContent=count+' / 3';
+    if(title)title.textContent=count===3?'You made today count!':count?'A little win to feel good about':'Your day is just beginning';
+    if(detail)detail.textContent=count===3?'Wonderful! You chose all three daily ideas.':count?'You have '+count+' activity '+(count===1?'saved':'activities saved')+' for today.':'Try one activity to celebrate a little win.';
+    $('#dailyGrid [data-activity]').forEach(button=>{const item=localItems.activities.find(a=>a.id===button.dataset.activity)||activities.find(a=>a.id===button.dataset.activity);const added=daily.some(x=>x.activity_title===(item?.title||button.dataset.activity));if(added){button.innerHTML='✓ Added to my day';button.classList.add('done');button.setAttribute('aria-pressed','true');}});
+  }
   function renderRecommendations(){
     const interests=profile?.interests||store.read('interests',[]);
     const categoryMap={'Nature & gardening':'nature','Learning':'learning','Movement':'movement','Creativity':'creativity','Social connection':'connection','Volunteering':'volunteering'};
@@ -179,12 +189,12 @@
     if(existing){toast('This activity is already saved for today.');return;}
     const record={id:crypto.randomUUID(),activity_id:(/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(item.id)?item.id:null),activity_title:item.title,status:'planned',scheduled_for:today(),created_at:new Date().toISOString()};
     if(db&&user){const {data,error}=await db.from('activity_logs').insert({user_id:user.id,activity_id:(/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(item.id)?item.id:null),activity_title:item.title,status:'planned',scheduled_for:today()}).select().single();if(error){toast(error.message);return;}Object.assign(record,data);}
-    logs.unshift(record);store.write('logs',logs);toast('Added to your day: '+item.title);
+    logs.unshift(record);store.write('logs',logs);syncDailyProgress();toast('Added to your day: '+item.title);
   }
   async function markComplete(id){
     const item=logs.find(x=>x.id===id);if(!item)return;
     if(db&&user){const {error}=await db.from('activity_logs').update({status:'completed',completed_at:new Date().toISOString()}).eq('id',id);if(error){toast(error.message);return;}}
-    item.status='completed';item.completed_at=new Date().toISOString();store.write('logs',logs);renderView();toast('Well done for marking this moment complete.');
+    item.status='completed';item.completed_at=new Date().toISOString();store.write('logs',logs);syncDailyProgress();renderView();toast('Well done for marking this moment complete.');
   }
   async function saveInterests(name){
     let interests=profile?.interests||store.read('interests',[]);interests=interests.includes(name)?interests.filter(x=>x!==name):[...interests,name];
@@ -275,7 +285,7 @@
   $('#ewModal').addEventListener('click',e=>{if(e.target.id==='ewModal')closeModal();});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#ewModal').hidden)closeModal();});
   if(db){db.auth.onAuthStateChange(()=>{setTimeout(async()=>{await refreshSession();await loadData();updateAccountButton();},0);});}
-  (async()=>{await refreshSession();await loadData();updateAccountButton();if(user)$('#ewAdminTab').hidden=!['admin','moderator'].includes(profile?.role);})();
+  (async()=>{await refreshSession();await loadData();syncDailyProgress();updateAccountButton();if(user)$('#ewAdminTab').hidden=!['admin','moderator'].includes(profile?.role);})();
   const notified=new Set(store.read('notifiedReminderIds',[]));
   setInterval(async()=>{
     const now=Date.now();

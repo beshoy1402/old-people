@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7f2">
+  <meta name="description" content="A friendly place to discover activities, stay connected, and make every day meaningful.">
+  <title>Everwell — Make today yours</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Everwell home"><span class="brand-mark">e</span><span>everwell</span></a>
+    <nav class="nav" aria-label="Main navigation">
+      <a href="#today">My day</a><a href="#discover">Discover</a><a href="#community">Community</a>
+    </nav>
+    <div class="top-actions">
+      <button class="text-button" id="textSize" aria-pressed="false" title="Increase text size">A+</button>
+      <button class="profile-button" aria-label="Your profile"><span class="avatar">J</span><span class="profile-name">My space</span></button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="today">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="sun">✦</span> A fresh day, a fresh start</p>
+        <h1>Make today<br><em>yours.</em></h1>
+        <p class="hero-sub">A little movement. A new interest. A familiar face. Find simple ways to make each day feel fuller.</p>
+        <a class="primary-button" href="#discover">Find something to do <span aria-hidden="true">↗</span></a>
+        <div class="hero-note"><span class="note-icon">♡</span> Your day, your pace. Every little step counts.</div>
+      </div>
+      <div class="hero-art" aria-label="Illustration of a sunny garden with a person tending plants">
+        <div class="art-sun"></div><div class="art-hill hill-back"></div><div class="art-hill hill-front"></div>
+        <div class="art-window"><div class="window-cross"></div></div>
+        <div class="plant plant-one"><i></i><i></i><i></i><b></b></div>
+        <div class="plant plant-two"><i></i><i></i><i></i><b></b></div>
+        <div class="art-person"><div class="person-head"></div><div class="person-body"></div><div class="person-arm"></div></div>
+        <div class="floating-tag tag-top"><span>☀</span> Take it one step at a time</div>
+        <div class="floating-tag tag-bottom"><span>♡</span> Small joys matter</div>
+      </div>
+    </section>
+
+    <section class="daily-section section-wrap">
+      <div class="section-heading">
+        <div><p class="eyebrow">YOUR DAILY INSPIRATION</p><h2>What feels good today?</h2><p class="section-sub">Choose an idea that sounds enjoyable. There is no wrong choice.</p></div>
+        <div class="date-pill" id="todayDate">Today</div>
+      </div>
+      <div class="daily-grid" id="dailyGrid">
+        <article class="daily-card featured"><div class="card-icon movement">↗</div><div class="card-content"><span class="card-label">MOVE A LITTLE</span><h3>A gentle walk</h3><p>Enjoy some fresh air and notice three lovely things around you.</p><div class="card-meta"><span>◷ 10–15 min</span><span>• Easy</span></div><button class="card-button" data-activity="walk">I’ll try this <span>→</span></button></div><div class="card-decoration walk-art"><span>☼</span><i></i><b></b></div></article>
+        <article class="daily-card"><div class="card-icon creativity">✿</div><div class="card-content"><span class="card-label">MAKE SOMETHING</span><h3>Creative moment</h3><p>Draw, write a few lines, or try a simple craft.</p><div class="card-meta"><span>◷ 20 min</span><span>• Relaxing</span></div><button class="card-button" data-activity="create">I’ll try this <span>→</span></button></div></article>
+        <article class="daily-card"><div class="card-icon connection">♡</div><div class="card-content"><span class="card-label">CONNECT</span><h3>Reach out</h3><p>Call someone you care about and share a little moment.</p><div class="card-meta"><span>◷ 5–10 min</span><span>• Feel-good</span></div><button class="card-button" data-activity="connect">I’ll try this <span>→</span></button></div></article>
+      </div>
+      <div class="progress-strip"><div class="progress-symbol">✦</div><div class="progress-text"><strong id="progressTitle">Your day is just beginning</strong><span id="progressText">Try one activity to celebrate a little win.</span></div><div class="progress-track" aria-label="Daily activities completed"><span id="progressFill"></span></div><strong class="progress-count" id="progressCount">0 / 3</strong></div>
+    </section>
+
+    <section class="discover-section" id="discover">
+      <div class="section-wrap">
+        <div class="section-heading"><div><p class="eyebrow">FOLLOW YOUR CURIOSITY</p><h2>There’s more to explore</h2><p class="section-sub">Find activities that match your mood and interests.</p></div><a class="plain-link" href="#community">Explore community <span>→</span></a></div>
+        <div class="interest-grid">
+          <a class="interest-card" href="#community"><div class="interest-visual garden"><span>❀</span><i></i></div><div><h3>Nature & gardening</h3><p>Grow, nurture, enjoy</p></div><span class="interest-arrow">↗</span></a>
+          <a class="interest-card" href="#community"><div class="interest-visual learn"><span>✎</span><i></i></div><div><h3>Learn something new</h3><p>Keep your mind curious</p></div><span class="interest-arrow">↗</span></a>
+          <a class="interest-card" href="#community"><div class="interest-visual move"><span>⌁</span><i></i></div><div><h3>Move & feel good</h3><p>Find your own rhythm</p></div><span class="interest-arrow">↗</span></a>
+          <a class="interest-card" href="#community"><div class="interest-visual volunteer"><span>♡</span><i></i></div><div><h3>Give a little back</h3><p>Make a difference nearby</p></div><span class="interest-arrow">↗</span></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="community-section section-wrap" id="community">
+      <div class="community-banner"><div class="community-copy"><p class="eyebrow">GOOD THINGS ARE BETTER TOGETHER</p><h2>Find your people.<br>Share your moments.</h2><p>Join friendly activities, meet people with similar interests, and feel part of something.</p><button class="secondary-button" id="communityButton">Discover community <span>→</span></button></div><div class="community-art"><div class="circle circle-a"></div><div class="circle circle-b"></div><div class="circle circle-c"></div><div class="community-heart">♡</div><div class="community-caption">Together feels good</div></div></div>
+    </section>
+
+    <section class="quote-section"><div class="quote-mark">“</div><blockquote>It’s never too late to find a new reason to look forward to tomorrow.</blockquote><p>EVERWELL • YOUR JOURNEY, YOUR WAY</p></section>
+  </main>
+
+  <footer class="footer"><a class="brand" href="#"><span class="brand-mark">e</span><span>everwell</span></a><p>Making room for more good days.</p><div class="footer-links"><a href="#today">My day</a><a href="#discover">Discover</a><a href="#community">Community</a></div><span class="copyright">© 2026 Everwell</span></footer>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="script.js"></script>
+</body>
+</html>

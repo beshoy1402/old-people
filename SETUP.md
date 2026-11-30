@@ -6,7 +6,7 @@
 
 ## Supabase backend
 1. Create a **dedicated** Supabase project for Everwell. Do not reuse the Traffic Light, Khaled Math, VELTRIX, or SAT English projects.
-2. In Supabase SQL Editor, run `supabase/schema.sql`.
+2. In Supabase SQL Editor, run `supabase/schema.sql`, then run `supabase/extension.sql`.
 3. In Project Settings → API, copy the Project URL and the anon/publishable key.
 4. Set these in `config.js` as `SUPABASE_URL` and `SUPABASE_ANON_KEY`, then commit/deploy. The anon key is designed for browser use only with the included RLS policies. Never expose the service-role key.
 5. Confirm email authentication settings, password reset redirect URL, and allowed site URLs include the production domain.

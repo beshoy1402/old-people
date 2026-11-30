@@ -33,7 +33,7 @@ create or replace function public.is_group_member(p_group_id uuid)
 returns boolean language sql stable security definer set search_path=public
 as $fn$ select exists(select 1 from public.group_memberships where group_id=p_group_id and user_id=auth.uid()) $fn$;
 
-create policy "Active groups readable" on public.community_groups for select to authenticated using (is_active or public.is_staff());
+insert into public.community_groups(name,description,topic) values\n('Gardening Circle','Share plant care tips, garden stories, and nature moments.','nature'),\n('Curious Learners','Explore new topics and share what you discover.','learning'),\n('Gentle Movement','Encourage comfortable movement at your own pace.','movement'),\n('Creative Corner','Share crafts, writing, art, and creative ideas.','creativity'),\n('Kind Connections','Friendly conversations and encouragement.','connection')\non conflict(name) do nothing;\n\ncreate policy "Active groups readable" on public.community_groups for select to authenticated using (is_active or public.is_staff());
 create policy "Staff manage groups" on public.community_groups for all to authenticated using (public.is_staff()) with check (public.is_staff());
 create policy "Members read group memberships" on public.group_memberships for select to authenticated using (user_id=auth.uid() or public.is_staff() or public.is_group_member(group_id));
 create policy "Members join groups themselves" on public.group_memberships for insert to authenticated with check (user_id=auth.uid());
@@ -79,8 +79,21 @@ create trigger enforce_event_capacity before insert or update of status on publi
 
 grant select,insert,update,delete on public.community_groups to authenticated;
 grant select,insert,delete on public.group_memberships to authenticated;
-grant select,insert,update,delete on public.caregiver_connections to authenticated;
+grant select,insert,update,delete on public.caregiver_connections to authenticated;\ncreate policy "Members create own notifications" on public.notifications for insert to authenticated with check (user_id=auth.uid());\ngrant insert on public.notifications to authenticated;
 
+create or replace function public.notify_caregiver_accepted()
+returns trigger language plpgsql security definer set search_path=public
+as $fn$
+begin
+  if old.status='pending' and new.status='accepted' then
+    insert into public.notifications(user_id,title,message,kind)
+    values(old.owner_id,'Caregiver connection accepted','A trusted person accepted your activity-sharing invitation. You can revoke access from your Caregiver tab.','caregiver');
+  end if;
+  return new;
+end
+$fn$;
+drop trigger if exists caregiver_accepted_notification on public.caregiver_connections;
+create trigger caregiver_accepted_notification after update of status on public.caregiver_connections for each row execute procedure public.notify_caregiver_accepted();
 create or replace function public.guard_caregiver_connection_update()
 returns trigger language plpgsql security definer set search_path=public
 as $fn$

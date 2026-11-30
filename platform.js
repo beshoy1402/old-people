@@ -57,9 +57,9 @@
     const [a,e,p]=await Promise.all([
       db.from('activities').select('*').eq('is_active',true).order('created_at',{ascending:false}),
       db.from('community_events').select('*').eq('status','published').order('starts_at'),
-      db.from('community_posts').select('id,author_id,body,category,created_at,profiles(display_name)').eq('is_hidden',false).order('created_at',{ascending:false}).limit(40)
+      db.from('community_posts').select('id,author_id,body,category,created_at').eq('is_hidden',false).order('created_at',{ascending:false}).limit(40)
     ]);
-    activities=a.data||localItems.activities; events=e.data||[]; posts=p.data||[];
+    activities=a.data||localItems.activities; events=e.data||[]; posts=p.data||[];\n    if(posts.length){const names=await db.from('community_member_names').select('id,display_name').in('id',[...new Set(posts.map(x=>x.author_id))]);const map=new Map((names.data||[]).map(x=>[x.id,x.display_name]));posts=posts.map(x=>({...x,author_name:map.get(x.author_id)||'Everwell member'}));}
     if(user){
       const [l,r]=await Promise.all([db.from('activity_logs').select('*').eq('user_id',user.id).order('created_at',{ascending:false}).limit(100),db.from('event_registrations').select('*').eq('user_id',user.id)]);
       logs=l.data||[]; registrations=r.data||[];

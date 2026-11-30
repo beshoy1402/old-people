@@ -185,7 +185,7 @@
   async function saveActivity(key){
     const item=activities.find(a=>a.id===key)||localItems.activities.find(a=>a.id===key);
     if(!item)return;
-    const existing=logs.find(x=>x.activity_id===item.id&&x.scheduled_for===today()&&x.status!=='skipped');
+    const existing=logs.find(x=>(x.activity_id===item.id||x.activity_title===item.title)&&x.scheduled_for===today()&&x.status!=='skipped');
     if(existing){toast('This activity is already saved for today.');return;}
     const record={id:crypto.randomUUID(),activity_id:(/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(item.id)?item.id:null),activity_title:item.title,status:'planned',scheduled_for:today(),created_at:new Date().toISOString()};
     if(db&&user){const {data,error}=await db.from('activity_logs').insert({user_id:user.id,activity_id:(/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(item.id)?item.id:null),activity_title:item.title,status:'planned',scheduled_for:today()}).select().single();if(error){toast(error.message);return;}Object.assign(record,data);}
@@ -213,7 +213,7 @@
       const result=mode==='signup'?await db.auth.signUp({email,password,options:{data:{display_name:fd.get('display_name')},emailRedirectTo:location.origin}}):await db.auth.signInWithPassword({email,password});
       if(result.error){note.textContent=result.error.message;return;}
       if(mode==='signup'&&!result.data.session){note.textContent='Check your email to confirm your account, then sign in.';return;}
-      await refreshSession();await loadData();closeModal();showDashboard('dashboard');toast(mode==='signup'?'Account created.':'Welcome back.');
+      await refreshSession();await loadData();syncDailyProgress();closeModal();showDashboard('dashboard');toast(mode==='signup'?'Account created.':'Welcome back.');
     } else if(form.id==='ewProfileForm'){
       e.preventDefault();const fd=new FormData(form),updates={display_name:fd.get('display_name'),bio:fd.get('bio'),city:fd.get('city'),preferred_activity_level:fd.get('preferred_activity_level')};
       if(!db){profile={...(profile||{}),...updates};store.write('profile',profile);toast('Profile saved on this device.');renderView();return;}

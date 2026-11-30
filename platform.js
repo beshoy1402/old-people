@@ -257,7 +257,7 @@
     const t=e.target.closest('button,a');if(!t)return;
     if(t.matches('.profile-button')){e.preventDefault();if(!db)showDashboard();else if(user)showDashboard();else authForm('signin');return;}
     if(t.dataset.ewClose!==undefined){if(!$('#ewModal').hidden)closeModal();else{$('#ewDashboard').hidden=true;window.scrollTo({top:0,behavior:'smooth'});}return;}
-    if(t.dataset.ewAuth){if(t.dataset.ewAuth==='reset'){authForm('reset');$('#ewAuthForm').dataset.mode='reset';$('#ewAuthForm button[type=submit]').textContent='Send reset link';}else authForm(t.dataset.ewAuth);return;}
+    if(t.dataset.ewAuth){if(t.dataset.ewAuth==='reset'){authForm('reset');}else if(t.dataset.ewAuth==='signup'){authForm($('#ewAuthForm')?.dataset.mode==='signup'?'signin':'signup');}else authForm(t.dataset.ewAuth);return;}
     if(t.dataset.ewView){showDashboard(t.dataset.ewView);return;}
     if(t.dataset.activity){await saveActivity(t.dataset.activity);return;}
     if(t.dataset.ewInterest){await saveInterests(t.dataset.ewInterest);return;}

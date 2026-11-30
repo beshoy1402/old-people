@@ -46,9 +46,10 @@
   function openModal(html){ $('#ewModalContent').innerHTML=html; $('#ewModal').hidden=false; document.body.classList.add('ew-no-scroll'); }
   function closeModal(){ $('#ewModal').hidden=true; document.body.classList.remove('ew-no-scroll'); }
   function authForm(mode='signin'){
-    const signup=mode==='signup';
-    openModal(`<p class="eyebrow">EVERWELL ACCOUNT</p><h2 id="ewTitle">${signup?'Create your account':'Welcome back'}</h2><p class="section-sub">${signup?'Start saving your interests and meaningful moments.':'Sign in to continue to your space.'}</p>
-    <form id="ewAuthForm" class="ew-form"><label>Email address<input type="email" name="email" autocomplete="email" required></label>${signup?'<label>Your name<input name="display_name" autocomplete="name" required maxlength="70"></label>':''}<label>Password<input type="password" name="password" minlength="8" autocomplete="${signup?'new-password':'current-password'}" required></label><button class="primary-button" type="submit">${signup?'Create account':'Sign in'}</button><p class="ew-form-note" id="ewAuthNote"></p></form>
+    const signup=mode==='signup',reset=mode==='reset';
+    const passwordField=reset?'':'<label>Password<input type="password" name="password" minlength="8" autocomplete="'+(signup?'new-password':'current-password')+'" required></label>';
+    openModal(`<p class="eyebrow">EVERWELL ACCOUNT</p><h2 id="ewTitle">${signup?'Create your account':reset?'Reset your password':'Welcome back'}</h2><p class="section-sub">${signup?'Start saving your interests and meaningful moments.':reset?'We will email you a secure password reset link.':'Sign in to continue to your space.'}</p>
+    <form id="ewAuthForm" class="ew-form"><label>Email address<input type="email" name="email" autocomplete="email" required></label>${signup?'<label>Your name<input name="display_name" autocomplete="name" required maxlength="70"></label>':''}${passwordField}<button class="primary-button" type="submit">${signup?'Create account':reset?'Send reset link':'Sign in'}</button><p class="ew-form-note" id="ewAuthNote"></p></form>
     <div class="ew-auth-links"><button data-ew-auth="signup">${signup?'Already have an account? Sign in':'Create an account'}</button><button data-ew-auth="reset">Forgot password?</button></div>`);
     $('#ewAuthForm').dataset.mode=mode;
   }

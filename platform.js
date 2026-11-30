@@ -105,12 +105,20 @@
     $$('#ewDashboard [data-ew-view]').forEach(b=>b.classList.toggle('active',b.dataset.ewView===view));
     renderView();
   }
+  function renderRecommendations(){
+    const interests=profile?.interests||store.read('interests',[]);
+    const categoryMap={'Nature & gardening':'nature','Learning':'learning','Movement':'movement','Creativity':'creativity','Social connection':'connection','Volunteering':'volunteering'};
+    const wanted=interests.map(x=>categoryMap[x]).filter(Boolean);
+    let picks=activities.filter(a=>a.is_active!==false&&(!wanted.length||wanted.includes(a.category)));
+    if(!picks.length)picks=localItems.activities.slice(0,3);
+    return '<article class="ew-panel"><h3>Suggested for your interests</h3><p class="section-sub">Ideas selected from the interests you chose. Pick only what feels right for you.</p><div class="ew-recommendations">'+picks.slice(0,4).map(a=>'<div class="ew-recommendation"><div><strong>'+safe(a.title)+'</strong><small>'+safe(a.duration_minutes||15)+' min · '+safe(a.difficulty||'gentle')+'</small></div><button data-activity="'+safe(a.id)+'">Add to my day</button></div>').join('')+'</div></article>';
+  }
   function renderView(){
     const host=$('#ewViewContent'); if(!host)return;
     if(activeView==='dashboard') host.innerHTML=`
       <div class="ew-stat-grid"><article><span>Activities saved</span><strong>${logs.filter(x=>x.status!=='skipped').length}</strong></article><article><span>Events joined</span><strong>${registrations.filter(x=>x.status==='registered').length}</strong></article><article><span>Your interests</span><strong>${profile?.interests?.length||store.read('interests',[]).length}</strong></article></div>
       <div class="ew-content-grid"><article class="ew-panel"><h3>Today's plan</h3>${renderLogList(logs.filter(x=>x.scheduled_for===today()).slice(0,5))}<button class="secondary-button" data-ew-view="history">View my activities</button></article><article class="ew-panel"><h3>Next community events</h3>${renderEventList(events.slice(0,3))}<button class="secondary-button" data-ew-view="events">Explore events</button></article></div>
-      <article class="ew-panel"><h3>Explore your interests</h3><div class="ew-interest-picker">${['Nature & gardening','Learning','Movement','Creativity','Social connection','Volunteering'].map(x=>`<button data-ew-interest="${safe(x)}" class="${(profile?.interests||store.read('interests',[])).includes(x)?'selected':''}">${safe(x)}</button>`).join('')}</div><p class="ew-form-note">Choose interests to help shape your activity suggestions.</p></article>`;
+      <article class="ew-panel"><h3>Explore your interests</h3><div class="ew-interest-picker">${['Nature & gardening','Learning','Movement','Creativity','Social connection','Volunteering'].map(x=>`<button data-ew-interest="${safe(x)}" class="${(profile?.interests||store.read('interests',[])).includes(x)?'selected':''}">${safe(x)}</button>`).join('')}</div><p class="ew-form-note">Choose interests to help shape your activity suggestions.</p></article>${renderRecommendations()}`;
     else if(activeView==='profile') renderProfile(host);
     else if(activeView==='history') host.innerHTML=`<article class="ew-panel"><div class="ew-panel-heading"><h3>My activity history</h3><button class="secondary-button" id="ewExport">Export my activity data</button></div>${renderLogList(logs)}<p class="ew-form-note">Your activity history is private to you and authorized staff.</p></article>`;
     else if(activeView==='events') host.innerHTML=`<article class="ew-panel"><h3>Community events</h3><p class="section-sub">Choose events that feel comfortable and accessible for you.</p>${renderEventList(events,true)}</article>`;

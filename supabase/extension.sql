@@ -80,3 +80,39 @@ create trigger enforce_event_capacity before insert or update of status on publi
 grant select,insert,update,delete on public.community_groups to authenticated;
 grant select,insert,delete on public.group_memberships to authenticated;
 grant select,insert,update,delete on public.caregiver_connections to authenticated;
+
+create or replace function public.guard_caregiver_connection_update()
+returns trigger language plpgsql security definer set search_path=public
+as $fn$
+begin
+  if auth.uid()=old.owner_id then
+    if new.owner_id is distinct from old.owner_id or new.caregiver_email is distinct from old.caregiver_email or new.caregiver_id is distinct from old.caregiver_id or new.invite_code is distinct from old.invite_code or new.status <> 'revoked' then
+      raise exception 'Owners may only revoke a caregiver connection';
+    end if;
+  elsif lower(old.caregiver_email)=lower(auth.jwt()->>'email') then
+    if new.owner_id is distinct from old.owner_id or new.caregiver_email is distinct from old.caregiver_email or new.invite_code is distinct from old.invite_code or old.status <> 'pending' or new.caregiver_id is distinct from auth.uid() or new.status <> 'accepted' then
+      raise exception 'Invalid caregiver invitation acceptance';
+    end if;
+  elsif not public.is_admin() then
+    raise exception 'Not authorized to update caregiver connection';
+  end if;
+  return new;
+end
+$fn$;
+drop trigger if exists guard_caregiver_connection on public.caregiver_connections;
+create trigger guard_caregiver_connection before update on public.caregiver_connections for each row execute procedure public.guard_caregiver_connection_update();
+
+create or replace function public.prevent_last_admin_demotion()
+returns trigger language plpgsql security definer set search_path=public
+as $fn$
+declare admin_count integer;
+begin
+  if old.role='admin' and new.role<>'admin' then
+    select count(*) into admin_count from public.profiles where role='admin';
+    if admin_count<=1 then raise exception 'The last administrator cannot be demoted'; end if;
+  end if;
+  return new;
+end
+$fn$;
+drop trigger if exists prevent_last_admin_demotion on public.profiles;
+create trigger prevent_last_admin_demotion before update of role on public.profiles for each row execute procedure public.prevent_last_admin_demotion();

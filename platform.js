@@ -85,7 +85,8 @@
         db.from('reminders').select('*').eq('user_id',user.id).eq('enabled',true).order('remind_at')
       ]);
       logs=l.data||[]; registrations=r.data||[]; groups=g.data||[]; memberships=m.data||[];
-      caregivers=c.data||[]; notifications=n.data||[]; reminders=rr.data||[];\n      if(caregivers.length){const owners=[...new Set(caregivers.map(x=>x.owner_id))];const names=await db.from('community_member_names').select('id,display_name').in('id',owners);const ownerMap=new Map((names.data||[]).map(x=>[x.id,x.display_name]));caregivers=caregivers.map(x=>({...x,owner_name:ownerMap.get(x.owner_id)||'Everwell member'}));}
+      caregivers=c.data||[]; notifications=n.data||[]; reminders=rr.data||[];
+      if(caregivers.length){const owners=[...new Set(caregivers.map(x=>x.owner_id))];const names=await db.from('community_member_names').select('id,display_name').in('id',owners);const ownerMap=new Map((names.data||[]).map(x=>[x.id,x.display_name]));caregivers=caregivers.map(x=>({...x,owner_name:ownerMap.get(x.owner_id)||'Everwell member'}));}
     } else {logs=[];registrations=[];groups=[];memberships=[];caregivers=[];notifications=[];reminders=[];comments=[];}
   }
   async function refreshSession(){

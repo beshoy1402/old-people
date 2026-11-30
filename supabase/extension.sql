@@ -44,7 +44,7 @@ on conflict(name) do nothing;
 create policy "Active groups readable" on public.community_groups for select to authenticated using (is_active or public.is_staff());
 create policy "Staff manage groups" on public.community_groups for all to authenticated using (public.is_staff()) with check (public.is_staff());
 create policy "Members read group memberships" on public.group_memberships for select to authenticated using (user_id=auth.uid() or public.is_staff() or public.is_group_member(group_id));
-create policy "Members join groups themselves" on public.group_memberships for insert to authenticated with check (user_id=auth.uid());
+create policy "Members join active groups themselves" on public.group_memberships for insert to authenticated with check (user_id=auth.uid() and exists(select 1 from public.community_groups g where g.id=group_memberships.group_id and g.is_active));
 create policy "Members leave groups" on public.group_memberships for delete to authenticated using (user_id=auth.uid() or public.is_staff());
 
 create policy "Owners and invitees read caregiver connections" on public.caregiver_connections for select to authenticated using (owner_id=auth.uid() or caregiver_id=auth.uid() or lower(caregiver_email)=lower(auth.jwt()->>'email') or public.is_admin());
@@ -83,7 +83,7 @@ begin
 end
 $fn$;
 drop trigger if exists enforce_event_capacity on public.event_registrations;
-create trigger enforce_event_capacity before insert or update of status on public.event_registrations for each row execute procedure public.check_event_capacity();
+create trigger enforce_event_capacity before insert or update of status,event_id on public.event_registrations for each row execute procedure public.check_event_capacity();
 
 grant select,insert,update,delete on public.community_groups to authenticated;
 grant select,insert,delete on public.group_memberships to authenticated;

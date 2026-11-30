@@ -69,7 +69,10 @@
     if(posts.length){
       const names=await db.from('community_member_names').select('id,display_name').in('id',[...new Set(posts.map(x=>x.author_id))]);
       const map=new Map((names.data||[]).map(x=>[x.id,x.display_name]));
-      posts=posts.map(x=>({...x,author_name:map.get(x.author_id)||'Everwell member'}));\n      const cm=await db.from('post_comments').select('id,post_id,author_id,body,created_at').in('post_id',posts.map(x=>x.id)).order('created_at');\n      comments=cm.data||[];\n      if(comments.length){const cn=await db.from('community_member_names').select('id,display_name').in('id',[...new Set(comments.map(x=>x.author_id))]);const cMap=new Map((cn.data||[]).map(x=>[x.id,x.display_name]));comments=comments.map(x=>({...x,author_name:cMap.get(x.author_id)||'Everwell member'}));}
+      posts=posts.map(x=>({...x,author_name:map.get(x.author_id)||'Everwell member'}));
+      const cm=await db.from('post_comments').select('id,post_id,author_id,body,created_at').in('post_id',posts.map(x=>x.id)).order('created_at');
+      comments=cm.data||[];
+      if(comments.length){const cn=await db.from('community_member_names').select('id,display_name').in('id',[...new Set(comments.map(x=>x.author_id))]);const cMap=new Map((cn.data||[]).map(x=>[x.id,x.display_name]));comments=comments.map(x=>({...x,author_name:cMap.get(x.author_id)||'Everwell member'}));}
     }
     if(user){
       const [l,r,g,m,c,n,rr]=await Promise.all([

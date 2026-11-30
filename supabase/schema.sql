@@ -9,7 +9,7 @@ create type public.event_status as enum ('draft','published','cancelled');
 create table public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null default 'Everwell member',
-  birth_year smallint check (birth_year between 1900 and extract(year from now())::int),
+  birth_year smallint check (birth_year between 1900 and 2100),
   bio text not null default '',
   city text not null default '',
   avatar_url text,
@@ -185,7 +185,7 @@ alter table public.platform_settings enable row level security;
 
 create policy "Members read own profile and staff read profiles" on public.profiles for select to authenticated using (id=auth.uid() or public.is_staff());
 create policy "Members update own profile" on public.profiles for update to authenticated using (id=auth.uid()) with check (id=auth.uid());
-create or replace function public.prevent_profile_role_change() returns trigger language plpgsql security definer set search_path=public as $ begin if new.role is distinct from old.role and not public.is_admin() then raise exception 'Only an administrator can change account roles'; end if; return new; end $;
+create or replace function public.prevent_profile_role_change() returns trigger language plpgsql security definer set search_path=public as $fn$ begin if new.role is distinct from old.role and not public.is_admin() then raise exception 'Only an administrator can change account roles'; end if; return new; end $fn$;
 create trigger protect_profile_role before update on public.profiles for each row execute procedure public.prevent_profile_role_change();
 create policy "Admins manage profiles" on public.profiles for all to authenticated using (public.is_admin()) with check (public.is_admin());
 

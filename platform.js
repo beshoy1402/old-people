@@ -138,7 +138,7 @@
   }
   function renderReminders(host){
     const list=reminders.length?reminders:store.read('reminders',[]);
-    host.innerHTML=`<article class="ew-panel"><h3>Gentle reminders</h3><p class="section-sub">Browser reminders work while this website is open and notifications are allowed.</p><form id="ewReminderForm" class="ew-form"><label>Reminder<input name="title" maxlength="100" placeholder="e.g. Call my friend" required></label><label>Date and time<input type="datetime-local" name="remind_at" required></label><button class="primary-button">Add reminder</button></form><button class="secondary-button" id="ewEnableNotifications">Allow browser notifications</button><ul class="ew-list">${list.map(x=>`<li><div><strong>${safe(x.title)}</strong><small>${new Date(x.remind_at).toLocaleString()}</small></div><button data-ew-delete-reminder="${safe(x.id)}">Remove</button></li>`).join('')||'<li class="ew-empty">No reminders yet.</li>'}</ul></article>`;
+    host.innerHTML=`<article class="ew-panel"><h3>Gentle reminders</h3><p class="section-sub">Browser reminders work while this website is open and notifications are allowed.</p><form id="ewReminderForm" class="ew-form"><label>Reminder<input name="title" maxlength="100" placeholder="e.g. Call my friend" required></label><label>Date and time<input type="datetime-local" name="remind_at" required></label><label>Repeat<select name="repeat_rule"><option value="none">No repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option></select></label><button class="primary-button">Add reminder</button></form><button class="secondary-button" id="ewEnableNotifications">Allow browser notifications</button><ul class="ew-list">${list.map(x=>`<li><div><strong>${safe(x.title)}</strong><small>${new Date(x.remind_at).toLocaleString()}</small></div><button data-ew-delete-reminder="${safe(x.id)}">Remove</button></li>`).join('')||'<li class="ew-empty">No reminders yet.</li>'}</ul></article>`;
   }
   function renderGroups(host){
     if(!user){host.innerHTML='<article class="ew-panel"><h3>Community groups</h3><p>Sign in to join interest groups and meet people with similar interests.</p><button class="primary-button" data-ew-auth="signin">Sign in</button></article>';return;}
@@ -208,7 +208,7 @@
       await loadData();renderView();toast('Your post has been shared.');
     } else if(form.id==='ewReminderForm'){
       e.preventDefault();const fd=new FormData(form),when=new Date(fd.get('remind_at'));if(!Number.isFinite(when.getTime())||when.getTime()<=Date.now()){toast('Choose a future date and time.');return;}
-      const item={title:fd.get('title'),remind_at:when.toISOString(),enabled:true};
+      const item={title:fd.get('title'),remind_at:when.toISOString(),repeat_rule:fd.get('repeat_rule')||'none',enabled:true};
       if(db&&user){const {data,error}=await db.from('reminders').insert({...item,user_id:user.id}).select().single();if(error){toast(error.message);return;}reminders.push(data);}
       else {const list=store.read('reminders',[]);list.push({...item,id:crypto.randomUUID()});reminders=list;store.write('reminders',list);}
       renderView();toast('Reminder saved.');
@@ -261,4 +261,24 @@
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#ewModal').hidden)closeModal();});
   if(db){db.auth.onAuthStateChange(()=>{setTimeout(async()=>{await refreshSession();await loadData();updateAccountButton();},0);});}
   (async()=>{await refreshSession();await loadData();updateAccountButton();if(user)$('#ewAdminTab').hidden=!['admin','moderator'].includes(profile?.role);})();
+  const notified=new Set(store.read('notifiedReminderIds',[]));
+  setInterval(async()=>{
+    const now=Date.now();
+    for(const reminder of [...reminders]){
+      if(!reminder.enabled||new Date(reminder.remind_at).getTime()>now||notified.has(reminder.id))continue;
+      notified.add(reminder.id);store.write('notifiedReminderIds',[...notified]);
+      if('Notification'in window&&Notification.permission==='granted')new Notification('Everwell reminder',{body:reminder.title});
+      else toast('Reminder: '+reminder.title);
+      const repeat=reminder.repeat_rule;
+      if(repeat==='daily'||repeat==='weekly'){
+        const next=new Date(reminder.remind_at);next.setDate(next.getDate()+(repeat==='daily'?1:7));reminder.remind_at=next.toISOString();notified.delete(reminder.id);
+        if(db&&user)await db.from('reminders').update({remind_at:reminder.remind_at}).eq('id',reminder.id).eq('user_id',user.id);
+      }else{
+        reminder.enabled=false;
+        if(db&&user)await db.from('reminders').update({enabled:false}).eq('id',reminder.id).eq('user_id',user.id);
+      }
+      store.write('reminders',reminders);
+    }
+  },30000);
+
 })();

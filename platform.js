@@ -53,17 +53,37 @@
     $('#ewAuthForm').dataset.mode=mode;
   }
   async function loadData(){
-    if(!db){ activities=store.read('activities',localItems.activities); events=store.read('events',localItems.events); posts=store.read('posts',[]); logs=store.read('logs',[]); registrations=store.read('registrations',[]); groups=[]; memberships=[]; caregivers=[]; notifications=[]; reminders=store.read('reminders',[]); return; }
+    if(!db){
+      activities=store.read('activities',localItems.activities);
+      events=store.read('events',localItems.events); posts=store.read('posts',[]);
+      logs=store.read('logs',[]); registrations=store.read('registrations',[]);
+      groups=[]; memberships=[]; caregivers=[]; notifications=[]; reminders=store.read('reminders',[]);
+      return;
+    }
     const [a,e,p]=await Promise.all([
       db.from('activities').select('*').eq('is_active',true).order('created_at',{ascending:false}),
       db.from('community_events').select('*').eq('status','published').order('starts_at'),
-      db.from('community_posts').select('id,author_id,body,category,created_at').eq('is_hidden',false).order('created_at',{ascending:false}).limit(40)
+      db.from('community_posts').select('id,author_id,body,category,created_at,group_id').eq('is_hidden',false).order('created_at',{ascending:false}).limit(40)
     ]);
-    activities=a.data||localItems.activities; events=e.data||[]; posts=p.data||[];\n    if(posts.length){const names=await db.from('community_member_names').select('id,display_name').in('id',[...new Set(posts.map(x=>x.author_id))]);const map=new Map((names.data||[]).map(x=>[x.id,x.display_name]));posts=posts.map(x=>({...x,author_name:map.get(x.author_id)||'Everwell member'}));}
-    if(user){
-      const [l,r]=await Promise.all([db.from('activity_logs').select('*').eq('user_id',user.id).order('created_at',{ascending:false}).limit(100),db.from('event_registrations').select('*').eq('user_id',user.id)]);
-      logs=l.data||[]; registrations=r.data||[];
+    activities=a.data||localItems.activities; events=e.data||[]; posts=p.data||[];
+    if(posts.length){
+      const names=await db.from('community_member_names').select('id,display_name').in('id',[...new Set(posts.map(x=>x.author_id))]);
+      const map=new Map((names.data||[]).map(x=>[x.id,x.display_name]));
+      posts=posts.map(x=>({...x,author_name:map.get(x.author_id)||'Everwell member'}));
     }
+    if(user){
+      const [l,r,g,m,c,n,rr]=await Promise.all([
+        db.from('activity_logs').select('*').eq('user_id',user.id).order('created_at',{ascending:false}).limit(100),
+        db.from('event_registrations').select('*').eq('user_id',user.id),
+        db.from('community_groups').select('*').eq('is_active',true).order('name'),
+        db.from('group_memberships').select('*').eq('user_id',user.id),
+        db.from('caregiver_connections').select('*'),
+        db.from('notifications').select('*').order('created_at',{ascending:false}).limit(50),
+        db.from('reminders').select('*').eq('user_id',user.id).eq('enabled',true).order('remind_at')
+      ]);
+      logs=l.data||[]; registrations=r.data||[]; groups=g.data||[]; memberships=m.data||[];
+      caregivers=c.data||[]; notifications=n.data||[]; reminders=rr.data||[];
+    } else {logs=[];registrations=[];groups=[];memberships=[];caregivers=[];notifications=[];reminders=[];}
   }
   async function refreshSession(){
     if(!db){ $('#ewBackendNotice').hidden=false; return; }
@@ -159,9 +179,8 @@
   async function onSubmit(e){
     const form=e.target;if(!(form instanceof HTMLFormElement))return;
     if(form.id==='ewAuthForm'){
-      e.preventDefault();const fd=new FormData(form),mode=form.dataset.mode,email=fd.get('email'),password=fd.get('password');
-      const note=$('#ewAuthNote');
-      if(!db){note.textContent='Account service is not configured yet. You can continue in guest mode; saved guest data stays on this device.';return;}
+      e.preventDefault();const fd=new FormData(form),mode=form.dataset.mode,email=fd.get('email'),password=fd.get('password'),note=$('#ewAuthNote');
+      if(!db){note.textContent='Account service is not configured. Guest activity tracking remains available on this device.';return;}
       note.textContent='Please wait…';
       if(mode==='reset'){const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin});note.textContent=error?error.message:'Password reset instructions sent if this email has an account.';return;}
       const result=mode==='signup'?await db.auth.signUp({email,password,options:{data:{display_name:fd.get('display_name')},emailRedirectTo:location.origin}}):await db.auth.signInWithPassword({email,password});
@@ -169,21 +188,37 @@
       if(mode==='signup'&&!result.data.session){note.textContent='Check your email to confirm your account, then sign in.';return;}
       await refreshSession();await loadData();closeModal();showDashboard('dashboard');toast(mode==='signup'?'Account created.':'Welcome back.');
     } else if(form.id==='ewProfileForm'){
-      e.preventDefault();if(!requireAccount()&&!db){const fd=new FormData(form);profile={...profile,display_name:fd.get('display_name'),bio:fd.get('bio'),city:fd.get('city'),preferred_activity_level:fd.get('preferred_activity_level')};store.write('profile',profile);toast('Profile saved on this device.');renderView();return;}
-      const fd=new FormData(form),updates={display_name:fd.get('display_name'),bio:fd.get('bio'),city:fd.get('city'),preferred_activity_level:fd.get('preferred_activity_level')};
-      if(db&&user){const {error}=await db.from('profiles').update(updates).eq('id',user.id);if(error){toast(error.message);return;}profile={...profile,...updates};updateAccountButton();toast('Profile saved.');renderView();}
+      e.preventDefault();const fd=new FormData(form),updates={display_name:fd.get('display_name'),bio:fd.get('bio'),city:fd.get('city'),preferred_activity_level:fd.get('preferred_activity_level')};
+      if(!db){profile={...(profile||{}),...updates};store.write('profile',profile);toast('Profile saved on this device.');renderView();return;}
+      if(!requireAccount())return;
+      const {error}=await db.from('profiles').update(updates).eq('id',user.id);if(error){toast(error.message);return;}
+      profile={...profile,...updates};updateAccountButton();toast('Profile saved.');renderView();
     } else if(form.id==='ewPostForm'){
-      e.preventDefault();if(!requireAccount())return;const fd=new FormData(form),body=fd.get('body').trim();if(!body)return;
+      e.preventDefault();if(!requireAccount())return;const fd=new FormData(form),body=String(fd.get('body')).trim();if(!body)return;
       if(db){const {error}=await db.from('community_posts').insert({author_id:user.id,body,category:fd.get('category')});if(error){toast(error.message);return;}}
       else {posts.unshift({id:crypto.randomUUID(),author_id:user?.id,body,category:fd.get('category'),created_at:new Date().toISOString()});store.write('posts',posts);}
       await loadData();renderView();toast('Your post has been shared.');
     } else if(form.id==='ewReminderForm'){
-      e.preventDefault();const fd=new FormData(form),rem={id:crypto.randomUUID(),title:fd.get('title'),remind_at:new Date(fd.get('remind_at')).toISOString(),enabled:true};const list=store.read('reminders',[]);list.push(rem);if(db&&user){const {data,error}=await db.from('reminders').insert({user_id:user.id,title:rem.title,remind_at:rem.remind_at,enabled:true}).select().single();if(error){toast(error.message);return;}reminders.push(data);}else{list.push(rem);reminders=list;store.write('reminders',list);}renderView();toast('Reminder saved.');
-    } else if(form.id==='ewCaregiverForm'){\n      e.preventDefault();if(!requireAccount())return;const fd=new FormData(form),email=String(fd.get('email')).trim().toLowerCase();if(email===user.email.toLowerCase()){toast('Choose a different email address.');return;}const {data,error}=await db.from('caregiver_connections').insert({owner_id:user.id,caregiver_email:email}).select().single();if(error){toast(error.message);return;}const invitation='Everwell invitation: Please create/sign in to your account using '+email+' and open the Caregiver tab to accept my activity-sharing invitation. You can revoke access at any time.';try{await navigator.clipboard.writeText(invitation);toast('Invitation created. Invitation instructions copied; send them to your trusted person.');}catch{toast('Invitation created. Ask your trusted person to sign in using '+email+' and open Caregiver.');}await loadData();renderView();\n    } else if(form.id==='ewGroupForm'){\n      e.preventDefault();if(!['admin','moderator'].includes(profile?.role))return;const fd=new FormData(form);const {error}=await db.from('community_groups').insert({name:fd.get('name'),description:fd.get('description'),topic:fd.get('topic'),created_by:user.id});if(error){toast(error.message);return;}await loadData();renderView();toast('Group created.');\n    } else if(form.id==='ewEventForm'){
-      e.preventDefault();const fd=new FormData(form);const event={title:fd.get('title'),description:fd.get('description'),category:fd.get('category'),venue:fd.get('venue'),starts_at:new Date(fd.get('starts_at')).toISOString(),capacity:fd.get('capacity')?Number(fd.get('capacity')):null,status:'published'};
+      e.preventDefault();const fd=new FormData(form),when=new Date(fd.get('remind_at'));if(!Number.isFinite(when.getTime())||when.getTime()<=Date.now()){toast('Choose a future date and time.');return;}
+      const item={title:fd.get('title'),remind_at:when.toISOString(),enabled:true};
+      if(db&&user){const {data,error}=await db.from('reminders').insert({...item,user_id:user.id}).select().single();if(error){toast(error.message);return;}reminders.push(data);}
+      else {const list=store.read('reminders',[]);list.push({...item,id:crypto.randomUUID()});reminders=list;store.write('reminders',list);}
+      renderView();toast('Reminder saved.');
+    } else if(form.id==='ewCaregiverForm'){
+      e.preventDefault();if(!requireAccount())return;const fd=new FormData(form),email=String(fd.get('email')).trim().toLowerCase();if(email===user.email.toLowerCase()){toast('Choose a different email address.');return;}
+      const {error}=await db.from('caregiver_connections').insert({owner_id:user.id,caregiver_email:email});if(error){toast(error.message);return;}
+      const invitation='Everwell invitation: Please create/sign in using '+email+' and open the Caregiver tab to accept my activity-sharing invitation. You can revoke access at any time.';
+      try{await navigator.clipboard.writeText(invitation);toast('Invitation created. Instructions copied; send them to your trusted person.');}catch{toast('Invitation created. Ask your trusted person to sign in using '+email+' and open Caregiver.');}
+      await loadData();renderView();
+    } else if(form.id==='ewGroupForm'){
+      e.preventDefault();if(!['admin','moderator'].includes(profile?.role))return;const fd=new FormData(form);
+      const {error}=await db.from('community_groups').insert({name:fd.get('name'),description:fd.get('description'),topic:fd.get('topic'),created_by:user.id});if(error){toast(error.message);return;}
+      await loadData();renderView();toast('Group created.');
+    } else if(form.id==='ewEventForm'){
+      e.preventDefault();const fd=new FormData(form),event={title:fd.get('title'),description:fd.get('description'),category:fd.get('category'),venue:fd.get('venue'),starts_at:new Date(fd.get('starts_at')).toISOString(),capacity:fd.get('capacity')?Number(fd.get('capacity')):null,status:'published'};
       const {error}=await db.from('community_events').insert({...event,created_by:user.id});if(error){toast(error.message);return;}await loadData();renderView();toast('Event published.');
     } else if(form.id==='ewActivityForm'){
-      e.preventDefault();const fd=new FormData(form);const activity={title:fd.get('title'),description:fd.get('description'),category:fd.get('category'),duration_minutes:Number(fd.get('duration_minutes')),safety_note:fd.get('safety_note'),difficulty:'gentle',is_active:true,created_by:user.id};
+      e.preventDefault();const fd=new FormData(form),activity={title:fd.get('title'),description:fd.get('description'),category:fd.get('category'),duration_minutes:Number(fd.get('duration_minutes')),safety_note:fd.get('safety_note'),difficulty:'gentle',is_active:true,created_by:user.id};
       const {error}=await db.from('activities').insert(activity);if(error){toast(error.message);return;}await loadData();renderView();toast('Activity added.');
     }
   }

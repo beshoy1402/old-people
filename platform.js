@@ -9,7 +9,7 @@
     read(k, fallback=[]) { try { return JSON.parse(localStorage.getItem('everwell_'+k)) ?? fallback; } catch { return fallback; } },
     write(k,v) { try { localStorage.setItem('everwell_'+k, JSON.stringify(v)); } catch {} }
   };
-  let user=null, profile=null, activeView='dashboard', activities=[], events=[], posts=[], logs=[], registrations=[], groups=[], memberships=[], caregivers=[], notifications=[];
+  let user=null, profile=null, activeView='dashboard', activities=[], events=[], posts=[], logs=[], registrations=[], groups=[], memberships=[], caregivers=[], notifications=[], reminders=[];
   const safe = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const toast = msg => { const node=$('#toast'); if(node){node.textContent=msg;node.classList.add('show');setTimeout(()=>node.classList.remove('show'),3000);} };
   const today = () => new Date().toISOString().slice(0,10);
@@ -53,7 +53,7 @@
     $('#ewAuthForm').dataset.mode=mode;
   }
   async function loadData(){
-    if(!db){ activities=store.read('activities',localItems.activities); events=store.read('events',localItems.events); posts=store.read('posts',[]); logs=store.read('logs',[]); registrations=store.read('registrations',[]); groups=[]; memberships=[]; caregivers=[]; notifications=[]; return; }
+    if(!db){ activities=store.read('activities',localItems.activities); events=store.read('events',localItems.events); posts=store.read('posts',[]); logs=store.read('logs',[]); registrations=store.read('registrations',[]); groups=[]; memberships=[]; caregivers=[]; notifications=[]; reminders=store.read('reminders',[]); return; }
     const [a,e,p]=await Promise.all([
       db.from('activities').select('*').eq('is_active',true).order('created_at',{ascending:false}),
       db.from('community_events').select('*').eq('status','published').order('starts_at'),
@@ -117,7 +117,7 @@
     host.innerHTML=`<article class="ew-panel"><h3>Community corner</h3><p class="section-sub">Share a kind thought, an interest, or something you enjoyed. Please do not post private contact or medical details.</p><form id="ewPostForm" class="ew-form"><label>Share with the community<textarea name="body" maxlength="1200" required placeholder="What would you like to share?"></textarea></label><label>Topic<select name="category"><option value="general">General</option><option value="hobby">Hobbies</option><option value="encouragement">Encouragement</option><option value="local">Local activities</option></select></label><button class="primary-button" ${user?'':'title="Sign in to post"'}>Share post</button></form></article><div class="ew-posts">${posts.length?posts.map(p=>`<article class="ew-panel ew-post"><div class="ew-post-meta"><strong>${safe(p.author_name||'Everwell member')}</strong><small>${new Date(p.created_at).toLocaleDateString()}</small></div><p>${safe(p.body)}</p><div class="ew-post-actions"><button data-ew-react="${safe(p.id)}">♡ Support</button>${p.author_id===user?.id||profile?.role==='admin'?'<button data-ew-delete-post="'+safe(p.id)+'">Delete</button>':''}</div></article>`).join(''):'<article class="ew-panel ew-empty">Be the first to share a friendly thought.</article>'}</div>`;
   }
   function renderReminders(host){
-    const list=store.read('reminders',[]);
+    const list=reminders.length?reminders:store.read('reminders',[]);
     host.innerHTML=`<article class="ew-panel"><h3>Gentle reminders</h3><p class="section-sub">Browser reminders work while this website is open and notifications are allowed.</p><form id="ewReminderForm" class="ew-form"><label>Reminder<input name="title" maxlength="100" placeholder="e.g. Call my friend" required></label><label>Date and time<input type="datetime-local" name="remind_at" required></label><button class="primary-button">Add reminder</button></form><button class="secondary-button" id="ewEnableNotifications">Allow browser notifications</button><ul class="ew-list">${list.map(x=>`<li><div><strong>${safe(x.title)}</strong><small>${new Date(x.remind_at).toLocaleString()}</small></div><button data-ew-delete-reminder="${safe(x.id)}">Remove</button></li>`).join('')||'<li class="ew-empty">No reminders yet.</li>'}</ul></article>`;
   }
   function renderGroups(host){
@@ -178,7 +178,7 @@
       else {posts.unshift({id:crypto.randomUUID(),author_id:user?.id,body,category:fd.get('category'),created_at:new Date().toISOString()});store.write('posts',posts);}
       await loadData();renderView();toast('Your post has been shared.');
     } else if(form.id==='ewReminderForm'){
-      e.preventDefault();const fd=new FormData(form),rem={id:crypto.randomUUID(),title:fd.get('title'),remind_at:new Date(fd.get('remind_at')).toISOString(),enabled:true};const list=store.read('reminders',[]);list.push(rem);store.write('reminders',list);renderView();toast('Reminder saved on this device.');
+      e.preventDefault();const fd=new FormData(form),rem={id:crypto.randomUUID(),title:fd.get('title'),remind_at:new Date(fd.get('remind_at')).toISOString(),enabled:true};const list=store.read('reminders',[]);list.push(rem);if(db&&user){const {data,error}=await db.from('reminders').insert({user_id:user.id,title:rem.title,remind_at:rem.remind_at,enabled:true}).select().single();if(error){toast(error.message);return;}reminders.push(data);}else{list.push(rem);reminders=list;store.write('reminders',list);}renderView();toast('Reminder saved.');
     } else if(form.id==='ewCaregiverForm'){\n      e.preventDefault();if(!requireAccount())return;const fd=new FormData(form),email=String(fd.get('email')).trim().toLowerCase();if(email===user.email.toLowerCase()){toast('Choose a different email address.');return;}const {data,error}=await db.from('caregiver_connections').insert({owner_id:user.id,caregiver_email:email}).select().single();if(error){toast(error.message);return;}const invitation='Everwell invitation: Please create/sign in to your account using '+email+' and open the Caregiver tab to accept my activity-sharing invitation. You can revoke access at any time.';try{await navigator.clipboard.writeText(invitation);toast('Invitation created. Invitation instructions copied; send them to your trusted person.');}catch{toast('Invitation created. Ask your trusted person to sign in using '+email+' and open Caregiver.');}await loadData();renderView();\n    } else if(form.id==='ewGroupForm'){\n      e.preventDefault();if(!['admin','moderator'].includes(profile?.role))return;const fd=new FormData(form);const {error}=await db.from('community_groups').insert({name:fd.get('name'),description:fd.get('description'),topic:fd.get('topic'),created_by:user.id});if(error){toast(error.message);return;}await loadData();renderView();toast('Group created.');\n    } else if(form.id==='ewEventForm'){
       e.preventDefault();const fd=new FormData(form);const event={title:fd.get('title'),description:fd.get('description'),category:fd.get('category'),venue:fd.get('venue'),starts_at:new Date(fd.get('starts_at')).toISOString(),capacity:fd.get('capacity')?Number(fd.get('capacity')):null,status:'published'};
       const {error}=await db.from('community_events').insert({...event,created_by:user.id});if(error){toast(error.message);return;}await loadData();renderView();toast('Event published.');
@@ -208,7 +208,7 @@
     if(t.id==='ewSignOut'){if(db)await db.auth.signOut();user=null;profile=null;updateAccountButton();showDashboard('dashboard');toast('You have signed out.');return;}
     if(t.id==='ewExport'){const blob=new Blob([JSON.stringify(logs,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='everwell-activity-history.json';a.click();URL.revokeObjectURL(url);return;}
     if(t.id==='ewEnableNotifications'){if(!('Notification'in window)){toast('This browser does not support notifications.');return;}const permission=await Notification.requestPermission();toast(permission==='granted'?'Notifications enabled.':'Notifications were not enabled.');return;}
-    if(t.dataset.ewDeleteReminder){store.write('reminders',store.read('reminders',[]).filter(x=>x.id!==t.dataset.ewDeleteReminder));renderView();return;}
+    if(t.dataset.ewDeleteReminder){const id=t.dataset.ewDeleteReminder;if(db&&user){const {error}=await db.from('reminders').delete().eq('id',id).eq('user_id',user.id);if(error){toast(error.message);return;}reminders=reminders.filter(x=>x.id!==id);}else{reminders=reminders.filter(x=>x.id!==id);store.write('reminders',reminders);}renderView();return;}
     if(t.id==='communityButton'){showDashboard('community');return;}
     if(t.matches('.interest-card')){e.preventDefault();const title=$('h3',t)?.textContent||'';showDashboard('dashboard');setTimeout(()=>{const b=$$('[data-ew-interest]').find(x=>x.textContent.toLowerCase().includes(title.split(' ')[0].toLowerCase()));b?.click();},50);return;}
   });

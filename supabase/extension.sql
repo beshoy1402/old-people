@@ -46,3 +46,13 @@ drop policy if exists "Visible community posts readable" on public.community_pos
 drop policy if exists "Signed-in members create posts" on public.community_posts;
 create policy "Visible community posts readable" on public.community_posts for select to anon,authenticated using (not is_hidden and (group_id is null or public.is_group_member(group_id)) or public.is_staff());
 create policy "Signed-in members create posts" on public.community_posts for insert to authenticated with check (author_id=auth.uid() and (group_id is null or public.is_group_member(group_id)));
+
+drop policy if exists "Comments readable" on public.post_comments;
+drop policy if exists "Members comment as themselves" on public.post_comments;
+create policy "Comments readable to post audience" on public.post_comments for select to anon,authenticated using (
+  exists(select 1 from public.community_posts p where p.id=post_comments.post_id and (p.group_id is null or public.is_group_member(p.group_id) or public.is_staff()))
+);
+create policy "Members comment as themselves" on public.post_comments for insert to authenticated with check (
+  author_id=auth.uid() and exists(select 1 from public.community_posts p where p.id=post_comments.post_id and (p.group_id is null or public.is_group_member(p.group_id)))
+);
+grant update on public.community_groups to authenticated;

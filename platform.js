@@ -9,7 +9,7 @@
     read(k, fallback=[]) { try { return JSON.parse(localStorage.getItem('everwell_'+k)) ?? fallback; } catch { return fallback; } },
     write(k,v) { try { localStorage.setItem('everwell_'+k, JSON.stringify(v)); } catch {} }
   };
-  let user=null, profile=null, activeView='dashboard', activities=[], events=[], posts=[], logs=[], registrations=[], groups=[], memberships=[], caregivers=[], notifications=[], reminders=[];
+  let user=null, profile=null, activeView='dashboard', activities=[], events=[], posts=[], logs=[], registrations=[], groups=[], memberships=[], caregivers=[], notifications=[], reminders=[], comments=[];
   const safe = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const toast = msg => { const node=$('#toast'); if(node){node.textContent=msg;node.classList.add('show');setTimeout(()=>node.classList.remove('show'),3000);} };
   const today = () => new Date().toISOString().slice(0,10);
@@ -55,9 +55,9 @@
   async function loadData(){
     if(!db){
       activities=store.read('activities',localItems.activities);
-      events=store.read('events',localItems.events); posts=store.read('posts',[]);
+      events=store.read('events',localItems.events); posts=store.read('posts',[]); comments=[];
       logs=store.read('logs',[]); registrations=store.read('registrations',[]);
-      groups=[]; memberships=[]; caregivers=[]; notifications=[]; reminders=store.read('reminders',[]);
+      groups=[]; memberships=[]; caregivers=[]; notifications=[]; reminders=store.read('reminders',[]); comments=[];
       return;
     }
     const [a,e,p]=await Promise.all([
@@ -69,7 +69,7 @@
     if(posts.length){
       const names=await db.from('community_member_names').select('id,display_name').in('id',[...new Set(posts.map(x=>x.author_id))]);
       const map=new Map((names.data||[]).map(x=>[x.id,x.display_name]));
-      posts=posts.map(x=>({...x,author_name:map.get(x.author_id)||'Everwell member'}));
+      posts=posts.map(x=>({...x,author_name:map.get(x.author_id)||'Everwell member'}));\n      const cm=await db.from('post_comments').select('id,post_id,author_id,body,created_at').in('post_id',posts.map(x=>x.id)).order('created_at');\n      comments=cm.data||[];\n      if(comments.length){const cn=await db.from('community_member_names').select('id,display_name').in('id',[...new Set(comments.map(x=>x.author_id))]);const cMap=new Map((cn.data||[]).map(x=>[x.id,x.display_name]));comments=comments.map(x=>({...x,author_name:cMap.get(x.author_id)||'Everwell member'}));}
     }
     if(user){
       const [l,r,g,m,c,n,rr]=await Promise.all([
@@ -83,7 +83,7 @@
       ]);
       logs=l.data||[]; registrations=r.data||[]; groups=g.data||[]; memberships=m.data||[];
       caregivers=c.data||[]; notifications=n.data||[]; reminders=rr.data||[];
-    } else {logs=[];registrations=[];groups=[];memberships=[];caregivers=[];notifications=[];reminders=[];}
+    } else {logs=[];registrations=[];groups=[];memberships=[];caregivers=[];notifications=[];reminders=[];comments=[];}
   }
   async function refreshSession(){
     if(!db){ $('#ewBackendNotice').hidden=false; return; }

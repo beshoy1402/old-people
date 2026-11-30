@@ -255,7 +255,8 @@
     if(t.id==='communityButton'){showDashboard('community');return;}
     if(t.matches('.interest-card')){e.preventDefault();const title=$('h3',t)?.textContent||'';showDashboard('dashboard');setTimeout(()=>{const b=$$('[data-ew-interest]').find(x=>x.textContent.toLowerCase().includes(title.split(' ')[0].toLowerCase()));b?.click();},50);return;}
   });
-  document.addEventListener('submit',onSubmit);\n  document.addEventListener('change',async e=>{const select=e.target.closest('[data-ew-role]');if(!select)return;if(profile?.role!=='admin')return;const id=select.dataset.ewRole;const {error}=await db.from('profiles').update({role:select.value}).eq('id',id);if(error){toast(error.message);await loadAdminUsers();return;}toast('Member role updated.');});
+  document.addEventListener('submit',onSubmit);
+  document.addEventListener('change',async e=>{const select=e.target.closest('[data-ew-role]');if(!select)return;if(profile?.role!=='admin')return;const id=select.dataset.ewRole;const {error}=await db.from('profiles').update({role:select.value}).eq('id',id);if(error){toast(error.message);await loadAdminUsers();return;}toast('Member role updated.');});
   $('#ewModal').addEventListener('click',e=>{if(e.target.id==='ewModal')closeModal();});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#ewModal').hidden)closeModal();});
   if(db){db.auth.onAuthStateChange(()=>{setTimeout(async()=>{await refreshSession();await loadData();updateAccountButton();},0);});}

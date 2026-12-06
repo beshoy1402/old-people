@@ -1,6 +1,5 @@
-// Public browser configuration. Add the Supabase project URL and anon/publishable key here
-// or inject them through your deployment's build process. Never put a service-role key here.
+// Public browser configuration. Publishable keys are safe for browser use with RLS enabled.
 window.EVERWELL_CONFIG = {
-  SUPABASE_URL: "",
-  SUPABASE_ANON_KEY: ""
+  SUPABASE_URL: "https://zkwqkkktbfetlohhvbrh.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_6RAXjGB0CBW1RtaqCCfa6A_dcVU3Wgd"
 };
